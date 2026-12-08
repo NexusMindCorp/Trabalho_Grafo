@@ -1,4 +1,8 @@
-# Fontes dos dados da planilha consolidada
+# Fontes dos dados da planilha histórica
+
+A planilha [TabelaDesvioPercentual_MaximoFolhas.xlsx](TabelaDesvioPercentual_MaximoFolhas.xlsx) e o arquivo [referencias_opt.csv](../referencias_opt.csv) registram a comparação feita com a coluna `Opt` de Freitas Filho. Os desvios calculados com essa referência podem diferir dos apresentados no relatório final.
+
+O [relatório final](../../../relatorio/relatorio.pdf) apresenta os desvios calculados com a coluna `Max` da Tabela S1 de Hosseinmardi et al., conforme o [complemento da professora](../../../docs/DCC059_Instancias%20e%20resultados%20de%20referencia.pdf). O [CSV consolidado](../consolidado_final.csv) contém os resultados das heurísticas e os tempos médios que servem de base para o relatório.
 
 Este documento registra a origem exata das 30 instâncias e dos valores de referência preenchidos na aba `ResultadosObtidos` de `TabelaDesvioPercentual_MaximoFolhas.xlsx` (linhas 6 a 35).
 
