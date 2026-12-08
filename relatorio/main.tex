@@ -1,0 +1,591 @@
+\documentclass[12pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{hyperref}
+\usepackage{caption}
+\usepackage{geometry}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{colortbl}
+\usepackage{xcolor}
+\usepackage{subcaption}
+\usepackage[section]{placeins}
+\usepackage{tikz,tikz-3dplot}
+\usepackage[linesnumbered,ruled,vlined]{algorithm2e}
+
+\geometry{a4paper, margin=2.5cm}
+\setlength { \parskip }{0.3\baselineskip }
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    citecolor=black,
+    urlcolor=black
+}
+
+% Marcador para os campos que o grupo ainda precisa completar
+% Parâmetros de posicionamento de figuras/tabelas (reduz páginas com espaço vazio)
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.85}
+\setcounter{totalnumber}{5}
+\setcounter{topnumber}{3}
+
+\newcommand{\preencher}[1]{\textcolor{red}{\textbf{[PREENCHER: #1]}}}
+
+% Estilos dos desenhos de grafos (TikZ)
+\tikzset{
+  vert/.style={circle, draw, thick, fill=white, minimum size=6.5mm, inner sep=0pt, font=\small},
+  folha/.style={vert, fill=gray!30},
+  interno/.style={vert, fill=black!75, text=white},
+  ares/.style={thin, gray!70},
+  arv/.style={very thick, black}
+}
+
+% Linguagem do pseudocódigo em português
+\SetKwInput{KwIn}{Entrada}
+\SetKwInput{KwOut}{Saída}
+\SetKwFor{For}{para}{faça}{fim}
+\SetKwFor{ForEach}{para cada}{faça}{fim}
+\SetKwFor{While}{enquanto}{faça}{fim}
+\SetKwIF{If}{ElseIf}{Else}{se}{então}{senão se}{senão}{fim}
+\SetKwBlock{Begin}{início}{fim}
+\SetKw{Return}{retorne}
+\SetKwProg{Proc}{Procedimento}{}{fim}
+\SetKw{KwTo}{até}
+\SetKwFunction{Construir}{ConstruirComAlfa}
+\SetAlgoCaptionSeparator{:}
+\SetAlFnt{\small}
+\renewcommand{\algorithmcfname}{Algoritmo}
+
+
+%=======================================================
+%  INDIQUE AQUI O NOME DO PROBLEMA E A EQUIPE
+%=======================================================
+\title{Universidade Federal de Juiz de Fora \\
+        DCC059 - Teoria dos Grafos \\
+        \vspace{6.0cm}
+        {\Huge\textbf{Árvore Geradora com \\
+                      Máximo de Folhas}}\\
+        \vspace{6.0cm}
+}
+\author{
+    Caio César Ferreira Louback - Matrícula: 202335032 \\
+    Gabriel Lineker Francisco - Matrícula: 202476025 \\
+    Gianlucca Ávila Pache de Paiva - Matrícula: 202476026\\
+}
+\date{Dezembro de 2026}
+
+
+%=======================================================
+%=======================================================
+\begin{document}
+
+\maketitle
+\newpage
+
+\tableofcontents
+\newpage
+
+%=======================================================
+%                 I N T R O D U Ç Ã O
+%=======================================================
+\section{Introdução}
+
+O presente relatório tem como objetivo descrever o desenvolvimento e a avaliação de heurísticas construtivas para o \textbf{Problema da Árvore Geradora com Máximo de Folhas} (MLSTP, do inglês \textit{Maximum Leaf Spanning Tree Problem}), realizado como Trabalho~2 da disciplina DCC059 -- Teoria dos Grafos. Na disciplina foram estudados algoritmos que resolvem de forma exata e eficiente problemas como o da árvore geradora mínima (Prim e Kruskal). O MLSTP também busca uma árvore geradora, mas é NP-difícil~\cite{garey1979computers} e difícil de aproximar~\cite{galbiati1994short}, o que motiva o uso de heurísticas capazes de encontrar boas soluções rapidamente.
+
+Considerou-se neste trabalho a característica central do problema: os vértices internos de uma árvore geradora formam a ``espinha dorsal'' que mantém o grafo conectado. Por isso o MLSTP aparece no projeto de redes de comunicação e de sensores, em que os vértices internos atuam como retransmissores e se deseja usar o menor número deles~\cite{lucena2010reformulations}. Foram desenvolvidos, em C++, três algoritmos construtivos: um algoritmo guloso, um guloso randomizado e um guloso randomizado reativo, que foram avaliados sobre 30 instâncias clássicas da literatura~\cite{lucena2010reformulations,gendron2014benders,farvaresh2021mlstp}, e os resultados foram comparados com os resultados de referência de Hosseinmardi, Farvaresh e Kamalabadi~\cite{hosseinmardi2023mlstp}.
+
+O restante do trabalho está assim estruturado: na Seção \ref{secProblema} o problema é descrito formalmente através de um modelo em grafos; a Seção \ref{secAlgoritmos} descreve as abordagens propostas para o problema, enquanto a Seção \ref{secResultados} apresenta os experimentos computacionais, onde se descreve o design dos experimentos, o conjunto de instâncias (\textit{benchmarks}), os testes de verificação da implementação e a análise comparativa dos resultados dos algoritmos desenvolvidos; a Seção \ref{secIA} descreve o uso de ferramentas de inteligência artificial; por fim, a Seção \ref{secConclusoes} traz as conclusões do trabalho e propostas de trabalhos futuros.
+
+
+%=======================================================
+%     D E S C R I Ç Ã O     D O    P R O B L E M A
+%=======================================================
+\section{Descrição do Problema}
+\label{secProblema}
+
+Dado um grafo \( G = (V, E) \) simples, não direcionado, conexo e sem pesos, com $n = |V|$ e $m = |E|$, deseja-se encontrar uma árvore geradora de $G$ com o maior número possível de folhas, conforme descrito em~\cite{lucena2010reformulations}. Uma solução viável é uma árvore geradora \( T = (V, E_T) \) de \( G \), isto é, um subgrafo com \( E_T \subseteq E \) que é conexo, acíclico e contém todos os vértices de \( G \) (e, portanto, \( |E_T| = |V| - 1 \)). Seja \( \delta_T(v) \) o grau do vértice \( v \) em \( T \). Um vértice $v$ é uma \textbf{folha} de $T$ quando $\delta_T(v) = 1$; os demais são \textbf{vértices internos}. O problema consiste em encontrar uma árvore geradora \( T \) que
+\begin{eqnarray}
+\max ~ f(T) ~=~ \left|\{\, v \in V : \delta_T(v) = 1 \,\}\right| & & \label{func_obj}
+\end{eqnarray}
+
+A função objetivo (\ref{func_obj}) conta o número de folhas de $T$. Para $n \geq 3$, o conjunto $I(T)$ dos vértices internos é um \textbf{conjunto dominante conexo} de $G$ (induz um subgrafo conexo e todo vértice fora dele tem um vizinho nele). Assim, $f(T) = n - |I(T)|$, e maximizar as folhas equivale a minimizar os vértices internos~\cite{gendron2014benders}. Um limitante superior trivial é $f(T) \leq n-1$, atingido apenas quando algum vértice é adjacente a todos os outros.
+
+A Figura~\ref{fig:exemplo-problema} ilustra o problema na instância \texttt{desempate}, construída pelo grupo. A árvore da Figura~\ref{fig:desempate-arvore} tem 3 folhas ($C$, $E$ e $F$), o máximo possível: 4 folhas exigiriam dois vértices internos adjacentes vizinhos de todos os demais; como o grau máximo é 3, os únicos candidatos seriam $A$ e $E$, que não são adjacentes.
+
+\begin{figure}[!htb]
+  \centering
+  \begin{subfigure}{0.45\textwidth}
+    \centering
+    \begin{tikzpicture}[scale=0.85]
+      \node[vert] (A) at (0,2) {A};
+      \node[vert] (B) at (-1.6,0.8) {B};
+      \node[vert] (C) at (0,0.8) {C};
+      \node[vert] (D) at (1.6,0.8) {D};
+      \node[vert] (E) at (-0.8,-0.5) {E};
+      \node[vert] (F) at (1.6,-0.5) {F};
+      \draw[thick] (A)--(B) (A)--(C) (A)--(D) (B)--(E) (C)--(E) (D)--(F) (E)--(F);
+    \end{tikzpicture}
+    \caption{Grafo da instância \texttt{desempate}}
+    \label{fig:desempate-grafo}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}{0.45\textwidth}
+    \centering
+    \begin{tikzpicture}[scale=0.85]
+      \node[interno] (A) at (0,2) {A};
+      \node[interno] (B) at (-1.6,0.8) {B};
+      \node[folha] (C) at (0,0.8) {C};
+      \node[interno] (D) at (1.6,0.8) {D};
+      \node[folha] (E) at (-0.8,-0.5) {E};
+      \node[folha] (F) at (1.6,-0.5) {F};
+      \draw[ares, dashed] (C)--(E) (E)--(F);
+      \draw[arv] (A)--(B) (A)--(C) (A)--(D) (B)--(E) (D)--(F);
+    \end{tikzpicture}
+    \caption{Árvore geradora ótima: 3 folhas}
+    \label{fig:desempate-arvore}
+  \end{subfigure}
+  \caption{Exemplo do problema. Em (b), arestas da árvore em traço grosso, arestas não usadas tracejadas, vértices internos em preto e folhas em cinza (Fonte: elaborada pelo grupo).}
+  \label{fig:exemplo-problema}
+\end{figure}
+
+
+%=======================================================
+%                 A L G O R I T M O S
+%=======================================================
+\section{Algoritmos Implementados}
+\label{secAlgoritmos}
+
+Os três algoritmos compartilham o mesmo esquema construtivo, chamado aqui de \textbf{expansão de vizinhos novos}. A árvore parcial começa com um único vértice e cresce por expansões: \textbf{expandir} um vértice $u$ da árvore significa ligar a ele, de uma só vez, todos os seus vizinhos que ainda estão fora dela. Cada nova aresta liga a árvore a um vértice de fora, o que preserva a conectividade e impede ciclos. Todo vértice entra como folha e só se torna interno se for expandido depois. Quando o vértice inicial tem grau pelo menos 2, os vértices internos da árvore final são exatamente os vértices expandidos; logo, com $k$ expansões, $f(T) = n - k$, e maximizar as folhas equivale a cobrir o grafo com o menor número de expansões.
+
+Seja $S$ o conjunto de vértices já incluídos na árvore e $N(u)$ a vizinhança de $u$ em $G$. O \textbf{ganho} de $u \in S$ é $g(u) = |N(u) \setminus S|$, o número de vértices novos que entrariam com a expansão de $u$, e os \textbf{candidatos} são os vértices $u \in S$ com $g(u) > 0$. Os ganhos são mantidos de forma incremental: quando um vértice $w$ entra em $S$, o ganho de cada vizinho de $w$ diminui em uma unidade, totalizando $O(m)$ atualizações.
+
+\subsection{Algoritmo Guloso}
+\label{subSecAlgGuloso}
+
+O algoritmo guloso (Algoritmo~\ref{algGuloso}) escolhe, a cada passo, a expansão que inclui mais vértices novos. Na linha~1, o vértice inicial é o de maior grau em $G$, que cobre mais vértices na primeira expansão. As linhas~2 e~3 inicializam a árvore e os ganhos. Enquanto houver vértices fora da árvore (linha~4), o algoritmo monta a lista de candidatos (linha~5) e escolhe o de maior ganho (linha~6). Nas linhas~7 a~9, o vértice escolhido é expandido: cada vizinho novo $w$ é ligado a $u^*$ e incluído em $S$, e os ganhos dos vizinhos de $w$ são atualizados. Nas linhas~1 e~6, empates são resolvidos pelo menor rótulo, o que torna o algoritmo determinístico. Como cada expansão percorre os candidatos uma vez, a complexidade é $O(n^2 + m)$.
+
+\begin{algorithm}[!htb]
+\caption{Algoritmo Guloso}
+\label{algGuloso}
+\KwIn{Grafo \( G = (V, E) \) conexo}
+\KwOut{Árvore geradora $T = (V, E_T)$}
+$v_0 \leftarrow \arg\max_{v \in V} \delta_G(v)$ \tcp*{empate: menor rótulo}
+$S \leftarrow \{v_0\}$; $E_T \leftarrow \emptyset$\;
+$g(u) \leftarrow |N(u) \setminus S|$ para todo $u \in V$\;
+\While{$S \neq V$}{
+    $C \leftarrow \{u \in S : g(u) > 0\}$\;
+    $u^* \leftarrow \arg\max_{u \in C} g(u)$ \tcp*{empate: menor rótulo}
+    \ForEach{$w \in N(u^*) \setminus S$}{
+        $E_T \leftarrow E_T \cup \{(u^*, w)\}$; $S \leftarrow S \cup \{w\}$\;
+        $g(x) \leftarrow g(x) - 1$ para todo $x \in N(w)$\;
+    }
+}
+\Return{$T = (V, E_T)$}
+\end{algorithm}
+
+A principal limitação do guloso é a miopia: ele considera apenas quantos vértices entram agora, e não como a árvore poderá crescer depois. No grafo da Figura~\ref{fig:armadilha}, construído pelo grupo, o guloso começa por $A$ (grau 5); para alcançar $D$, precisa expandir ainda $B$ e $G$, e termina com três vértices internos e 5 folhas. A solução ótima expande apenas $H$ e $G$ e tem 6 folhas. Essas situações são mais frequentes em grafos esparsos, em que a árvore precisa de muitos vértices internos e cada decisão afeta as seguintes.
+
+\begin{figure}[!htb]
+  \centering
+  \begin{subfigure}{0.32\textwidth}
+    \centering
+    \resizebox{0.75\textwidth}{!}{
+    \begin{tikzpicture}
+      \node[vert] (A) at (0,0) {A};
+      \node[vert] (B) at (2,1.3) {B};
+      \node[vert] (C) at (2,0.3) {C};
+      \node[vert] (G) at (4,0) {G};
+      \node[vert] (D) at (5.4,0) {D};
+      \node[vert] (H) at (2.4,-2.6) {H};
+      \node[vert] (E) at (0.6,-1.9) {E};
+      \node[vert] (F) at (-0.6,-3.2) {F};
+      \draw[thick] (A)--(B) (A)--(C) (A)--(E) (A)--(F) (A)--(H)
+                   (G)--(B) (G)--(C) (G)--(D) (G)--(H)
+                   (H)--(E) (H)--(F);
+    \end{tikzpicture}}
+    \caption{Grafo da instância}
+    \label{fig:armadilha-grafo}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}{0.32\textwidth}
+    \centering
+    \resizebox{0.75\textwidth}{!}{
+    \begin{tikzpicture}
+      \node[interno] (A) at (0,0) {A};
+      \node[interno] (B) at (2,1.3) {B};
+      \node[folha] (C) at (2,0.3) {C};
+      \node[interno] (G) at (4,0) {G};
+      \node[folha] (D) at (5.4,0) {D};
+      \node[folha] (H) at (2.4,-2.6) {H};
+      \node[folha] (E) at (0.6,-1.9) {E};
+      \node[folha] (F) at (-0.6,-3.2) {F};
+      \draw[ares, dashed] (G)--(C) (G)--(H) (H)--(E) (H)--(F);
+      \draw[arv] (A)--(B) (A)--(C) (A)--(E) (A)--(F) (A)--(H) (B)--(G) (G)--(D);
+    \end{tikzpicture}}
+    \caption{Guloso: 5 folhas}
+    \label{fig:armadilha-guloso}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}{0.32\textwidth}
+    \centering
+    \resizebox{0.75\textwidth}{!}{
+    \begin{tikzpicture}
+      \node[folha] (A) at (0,0) {A};
+      \node[folha] (B) at (2,1.3) {B};
+      \node[folha] (C) at (2,0.3) {C};
+      \node[interno] (G) at (4,0) {G};
+      \node[folha] (D) at (5.4,0) {D};
+      \node[interno] (H) at (2.4,-2.6) {H};
+      \node[folha] (E) at (0.6,-1.9) {E};
+      \node[folha] (F) at (-0.6,-3.2) {F};
+      \draw[ares, dashed] (A)--(B) (A)--(C) (A)--(E) (A)--(F);
+      \draw[arv] (H)--(A) (H)--(E) (H)--(F) (H)--(G) (G)--(B) (G)--(C) (G)--(D);
+    \end{tikzpicture}}
+    \caption{Ótimo: 6 folhas}
+    \label{fig:armadilha-otimo}
+  \end{subfigure}
+  \caption{Instância \texttt{armadilha} para o guloso (Fonte: elaborada pelo grupo).}
+  \label{fig:armadilha}
+\end{figure}
+
+
+\subsection{Algoritmo Guloso Randomizado}
+\label{subSecAlgRand}
+
+Para contornar a miopia do guloso, o algoritmo guloso randomizado (Algoritmo~\ref{algRand}) troca a escolha determinística por um sorteio em uma \textbf{lista restrita de candidatos} (LRC), como na fase construtiva do GRASP~\cite{feo1995grasp}. O procedimento \Construir (linhas~7 a~15) segue o esquema do Algoritmo~\ref{algGuloso}, com duas diferenças: o vértice inicial é sorteado entre os primeiros vértices ordenados por grau (linhas~8 e~9), e o vértice expandido é sorteado entre os primeiros candidatos ordenados por ganho (linhas~12 a~14). A LRC é definida por \textbf{cardinalidade}: de $k$ elementos ordenados, contém os $1 + \lfloor \alpha (k-1) \rfloor$ primeiros. Com $\alpha = 0$ o procedimento reproduz o guloso; com $\alpha = 1$ a escolha é totalmente aleatória. Na Figura~\ref{fig:armadilha}, basta sortear $H$ ou $G$ como vértice inicial para obter o ótimo. O laço principal (linhas~3 a~5) executa $it$ construções independentes e guarda a melhor árvore; o gerador é inicializado uma única vez com a semente (linha~1), o que permite repetir uma execução.
+
+\begin{algorithm}[!htb]
+\caption{Algoritmo Guloso Randomizado}
+\label{algRand}
+\KwIn{Grafo \( G = (V, E) \), $\alpha \in [0,1]$, número de iterações $it$, semente}
+\KwOut{Melhor árvore geradora encontrada $T^*$}
+Inicializa o gerador de números aleatórios com a semente\;
+$T^* \leftarrow \emptyset$; $f^* \leftarrow 0$\;
+\For{$i \leftarrow 1$ \KwTo $it$}{
+    $T \leftarrow$ \Construir{$G, \alpha$}\;
+    \lIf{$f(T) > f^*$}{$T^* \leftarrow T$; $f^* \leftarrow f(T)$}
+}
+\Return{$T^*$}\;
+\Proc{\Construir{$G, \alpha$}}{
+    $L \leftarrow V$ ordenado por $\delta_G$ decrescente\;
+    $v_0 \leftarrow$ sorteio uniforme entre os $1 + \lfloor \alpha(|L|-1) \rfloor$ primeiros de $L$\;
+    $S \leftarrow \{v_0\}$; $E_T \leftarrow \emptyset$; inicializa $g(u)$ para todo $u \in V$\;
+    \While{$S \neq V$}{
+        $C \leftarrow \{u \in S : g(u) > 0\}$ ordenado por $g$ decrescente\;
+        $LRC \leftarrow$ os $1 + \lfloor \alpha(|C|-1) \rfloor$ primeiros elementos de $C$\;
+        $u^* \leftarrow$ sorteio uniforme em $LRC$\;
+        Expande $u^*$ (linhas~7 a~9 do Algoritmo~\ref{algGuloso})\;
+    }
+    \Return{$T = (V, E_T)$}\;
+}
+\end{algorithm}
+
+A limitação desta versão é a dependência de $\alpha$: valores pequenos geram soluções boas, mas pouco diversificadas, e valores grandes diversificam, mas aceitam expansões ruins. O melhor valor varia entre instâncias e não é conhecido de antemão.
+
+
+\subsection{Algoritmo Guloso Randomizado Reativo}
+\label{subSecAlgRandReact}
+
+O algoritmo reativo (Algoritmo~\ref{algReativo}) resolve a escolha de $\alpha$ aprendendo, durante a execução, quais valores funcionam melhor na instância~\cite{prais2000reactive}. Ele recebe um conjunto $\{\alpha_1, \dots, \alpha_q\}$, inicialmente com probabilidades iguais (linha~2). Em cada iteração, sorteia $\alpha_j$ segundo as probabilidades, constrói uma solução com o procedimento \Construir do Algoritmo~\ref{algRand} (linhas~4 e~5), acumula a soma $A_j$ e a quantidade $c_j$ de soluções obtidas com ele (linha~6) e atualiza a melhor solução (linha~7). Ao final de cada bloco de $b$ iterações (linhas~8 a~10), as probabilidades são recalculadas. Como o problema é de maximização, a qualidade de $\alpha_j$ é a razão entre a média de suas soluções e a melhor solução encontrada, elevada a um expoente $\delta$:
+\begin{equation}
+q_j = \left( \frac{A_j / c_j}{f^*} \right)^{\delta}, \qquad p_j = \frac{q_j}{\sum_{l=1}^{q} q_l}. \label{eq:reativo}
+\end{equation}
+Valores ainda não usados recebem $q_j = 1$. Como a razão em~(\ref{eq:reativo}) é no máximo 1, o expoente $\delta = 10$ amplia as diferenças: uma razão de 0,98 resulta em $q_j \approx 0{,}82$, e uma de 0,95, em $q_j \approx 0{,}60$.
+
+\begin{algorithm}[!htb]
+\caption{Algoritmo Guloso Randomizado Reativo}
+\label{algReativo}
+\KwIn{Grafo $G$, valores $\{\alpha_1,\dots,\alpha_q\}$, iterações $it$, tamanho do bloco $b$, semente}
+\KwOut{Melhor árvore geradora encontrada $T^*$}
+Inicializa o gerador de números aleatórios com a semente\;
+$p_j \leftarrow 1/q$, $A_j \leftarrow 0$, $c_j \leftarrow 0$ para $j = 1, \dots, q$; $T^* \leftarrow \emptyset$; $f^* \leftarrow 0$\;
+\For{$i \leftarrow 1$ \KwTo $it$}{
+    Sorteia $j \in \{1,\dots,q\}$ com probabilidade $p_j$\;
+    $T \leftarrow$ \Construir{$G, \alpha_j$}\;
+    $A_j \leftarrow A_j + f(T)$; $c_j \leftarrow c_j + 1$\;
+    \lIf{$f(T) > f^*$}{$T^* \leftarrow T$; $f^* \leftarrow f(T)$; $\alpha^* \leftarrow \alpha_j$}
+    \If{$i \bmod b = 0$}{
+        \lForEach{$j$}{$q_j \leftarrow (A_j / c_j \,/\, f^*)^{\delta}$ se $c_j > 0$; senão $q_j \leftarrow 1$}
+        $p_j \leftarrow q_j / \sum_l q_l$ para $j = 1, \dots, q$\;
+    }
+}
+\Return{$T^*$ e o valor $\alpha^*$ que a gerou}\;
+\end{algorithm}
+
+
+%=======================================================
+%                 E X P E R I M E N T O S
+%=======================================================
+\section{Experimentos computacionais}
+\label{secResultados}
+
+\subsection{Descrição das instâncias}
+\label{subSecInstancias}
+
+As instâncias foram obtidas no repositório \textit{Maximum Leaf Spanning Tree Problem Benchmarks}~\cite{farvaresh2021mlstp}, pasta \texttt{Existing\_Instances}, que reúne as 41 instâncias clássicas do MLSTP de~\cite{lucena2010reformulations,gendron2014benders}: grafos aleatórios conexos com $n \in \{30, 50, 70, 100, 120, 150, 200\}$ e densidade $d \in \{5, 10, 20, 30, 50, 70\}\%$, indicados no nome (\texttt{V0070\_d10} tem 70 vértices e densidade de 10\%). Os arquivos originais (listas de arestas) foram convertidos para o formato METIS. Foram selecionadas 30 das 41 instâncias, com 44 a 13.930 arestas: as 27 com densidade de 5\% a 30\% e três densas (\texttt{V0120\_d50}, \texttt{V0150\_d70} e \texttt{V0200\_d70}). 
+
+Os resultados de referência foram retirados da Tabela~S1 do material suplementar do artigo de Hosseinmardi, Farvaresh e Kamalabadi~\cite{hosseinmardi2023mlstp}, que traz os resultados das instâncias de \texttt{Existing\_Instances}; a Tabela~S2 traz as instâncias de 300 a 2.000 vértices, que não foram utilizadas neste trabalho. A coluna \textbf{Max} dessa tabela traz o maior número de folhas encontrado pelo algoritmo genético dos autores e é adotada como valor de referência publicado de cada instância. Essas instâncias também foram estudadas por Freitas Filho~\cite{freitasfilho2019}, no caso $k=1$ do problema da $k$-floresta com máximo de folhas, que corresponde ao MLSTP.
+
+
+\subsection{Ambiente computacional e parâmetros}
+\label{subSecAmbiente}
+
+Os algoritmos foram implementados em C++17, com o grafo em listas de adjacência, e compilados com o g++ 15.2.0 com a opção \texttt{-O2}, em um computador com processador AMD Ryzen™ 7 5700X × 16, 16GiB de RAM e sistema operacional Ubuntu 26.04.1 LTS. O gerador de números aleatórios é o \texttt{std::mt19937\_64}. Quando a semente não é informada, ela é gerada uma única vez a partir da data e hora e impressa na saída; nos experimentos, as sementes foram informadas explicitamente para permitir repetir qualquer execução. O tempo foi medido com \texttt{std::chrono::steady\_clock} e inclui apenas o algoritmo, sem a leitura da instância e a verificação.
+
+Os valores de $\alpha$ foram definidos em um experimento piloto com sete instâncias de tamanhos e densidades variados. Após uma rodada exploratória com $\alpha$ entre 0,1 e 0,7 e uma rodada de confirmação, optou-se por valores pequenos, pois, com a LRC definida por cardinalidade, um $\alpha$ grande coloca na lista muitos candidatos de ganho baixo. No randomizado foram usados $\alpha \in \{0{,}05;\ 0{,}15;\ 0{,}30\}$, com 30 iterações. No reativo, foram usados cinco valores, $\{0{,}05;\ 0{,}10;\ 0{,}15;\ 0{,}30;\ 0{,}50\}$, com 300 iterações, blocos de 30 iterações e $\delta = 10$; os valores 0,10 e 0,50 foram incluídos para permitir mais diversificação. Cada algoritmo foi executado 10 vezes para cada instância (e, no randomizado, para cada $\alpha$), com as sementes de 1 a 10, totalizando 1.500 execuções. O guloso é determinístico; suas 10 execuções servem apenas ao cálculo do tempo médio.
+
+
+\subsection{Verificação da implementação}
+\label{subSecVerificacao}
+
+\textbf{Verificador.} Foi implementado um verificador independente dos algoritmos, que recebe o grafo e as arestas da solução e confere se: (i) os extremos são vértices válidos; (ii) não há laços; (iii) não há arestas repetidas, inclusive invertidas; (iv) toda aresta pertence ao grafo; (v) há exatamente $n-1$ arestas; e (vi) a solução é conexa, testado com uma busca em largura a partir do vértice 0 usando só as arestas da solução. Um subgrafo gerador conexo com $n-1$ arestas é acíclico, logo (v) e (vi) garantem que a solução é uma árvore geradora. Em seguida, o verificador recalcula a função objetivo contando os vértices de grau 1 e compara com o valor reportado. Ele foi testado com casos inválidos (ciclo, solução desconexa, aresta inexistente e número de folhas divergente), todos rejeitados, e aprovou as 1.500 soluções usadas na Seção~\ref{subSecResultados}.
+
+\textbf{Instâncias pequenas.} O grupo construiu instâncias pequenas com ótimo obtido à mão e conferido por enumeração de todas as árvores geradoras (Tabela~\ref{tabPequenas}). Em \texttt{caminho4} e \texttt{ciclo4}, toda árvore geradora é um caminho de 4 vértices (2 folhas); em \texttt{estrela5} e \texttt{k4}, a estrela atinge o limitante $n-1$. A \texttt{desempate} e a \texttt{armadilha} são as das Figuras~\ref{fig:exemplo-problema} e~\ref{fig:armadilha}; nesta, 7 folhas exigiriam um vértice de grau 7 (o grau máximo é 5), e a árvore da Figura~\ref{fig:armadilha-otimo} tem 6. Os algoritmos encontram o ótimo em todas, exceto o guloso na \texttt{armadilha}.
+
+\begin{table}[!htb]
+\centering
+\caption{Instâncias pequenas: ótimo obtido à mão e folhas obtidas por cada algoritmo (randomizado com $\alpha = 0{,}30$ e 30 iterações; reativo com os parâmetros da Seção~\ref{subSecAmbiente}; semente 1)}
+\label{tabPequenas}
+{\footnotesize
+\begin{tabular}{|l|c|c|c|c|c|c|}
+\hline
+\textbf{Instância} & $|V|$ & $|E|$ & \textbf{Ótimo} & \textbf{Guloso} & \textbf{Randomizado} & \textbf{Reativo} \\ \hline
+\texttt{caminho4} & 4 & 3 & 2 & 2 & 2 & 2 \\
+\texttt{ciclo4} & 4 & 4 & 2 & 2 & 2 & 2 \\
+\texttt{estrela5} & 5 & 4 & 4 & 4 & 4 & 4 \\
+\texttt{k4} & 4 & 6 & 3 & 3 & 3 & 3 \\
+\texttt{desempate} & 6 & 7 & 3 & 3 & 3 & 3 \\
+\texttt{armadilha} & 8 & 11 & 6 & 5 & 6 & 6 \\
+\hline
+\end{tabular}
+}
+\end{table}
+
+\textbf{Execução passo a passo do guloso.} A Tabela~\ref{tabPassoAPasso} mostra a execução do Algoritmo~\ref{algGuloso} na instância \texttt{desempate}. No passo 0, $A$ e $E$ empatam com grau 3 e $A$ vence pelo menor rótulo. No passo 1, $A$ é expandido e liga $B$, $C$ e $D$. No passo 2, $B$, $C$ e $D$ têm ganho 1 e $B$ vence o empate, ligando $E$. No passo 3, $C$ deixa de ser candidato, pois $E$ já entrou na árvore; $D$ e $E$ empatam (ambos podem incluir $F$) e $D$ é escolhido. A árvore final tem 5 arestas e 3 folhas e é a árvore ótima da Figura~\ref{fig:desempate-arvore}.
+
+\begin{table}[!htb]
+\centering
+\caption{Execução passo a passo do algoritmo guloso na instância \texttt{desempate}}
+\label{tabPassoAPasso}
+{\footnotesize
+\begin{tabular}{|c|l|l|c|l|}
+\hline
+\textbf{Passo} & \textbf{Árvore ($S$)} & \textbf{Candidatos (ganho $g$)} & \textbf{Escolhido} & \textbf{Arestas incluídas} \\ \hline
+0 & $\emptyset$ & $V$ por grau: $A(3), E(3)$, demais (2) & $A$ & -- \\
+1 & $\{A\}$ & $A(3)$ & $A$ & $(A,B), (A,C), (A,D)$ \\
+2 & $\{A,B,C,D\}$ & $B(1), C(1), D(1)$ & $B$ & $(B,E)$ \\
+3 & $\{A,B,C,D,E\}$ & $D(1), E(1)$ & $D$ & $(D,F)$ \\
+-- & $V$ & -- & -- & fim: folhas $C$, $E$, $F$ \\
+\hline
+\end{tabular}
+}
+\end{table}
+
+
+\subsection{Resultados obtidos}
+\label{subSecResultados}
+
+As Tabelas~\ref{tabResultMelhor} e~\ref{tabResultMedia} apresentam, respectivamente, o número de folhas da melhor solução e a média das melhores soluções nas 10 execuções, seguidos do desvio percentual entre parênteses. A coluna \textbf{Literatura} apresenta o valor de referência publicado (\textit{Max}) da Tabela~S1 de Hosseinmardi et al.~\cite{hosseinmardi2023mlstp}. As colunas \textbf{0,05}, \textbf{0,15} e \textbf{0,30} correspondem ao randomizado com cada valor de $\alpha$.
+
+Como o problema é de maximização, o desvio de um valor $z$ obtido pelo algoritmo é calculado como
+\begin{equation}
+\text{desvio} = \frac{\text{Max} - z}{\text{Max}} \times 100\%,
+\end{equation}
+em que $z$ é a melhor solução das 10 execuções na Tabela~\ref{tabResultMelhor} e a média das 10 execuções na Tabela~\ref{tabResultMedia}. Assim, um desvio positivo indica uma solução pior que a de referência, e um desvio igual a zero indica que o algoritmo igualou o valor de referência publicado. Um desvio negativo indica que a solução encontrada é melhor que a publicada; todas essas soluções foram conferidas pelo verificador descrito na Seção~\ref{subSecVerificacao}, que aprovou todas as soluções usadas nas tabelas. Em cada linha, os menores desvios estão em negrito, e a última linha traz a média sobre as 30 instâncias.
+
+\begin{table}[!htb]
+\centering
+\caption{Melhor solução das 10 execuções em folhas e desvio percentual (\%)}
+\label{tabResultMelhor}
+\renewcommand{\arraystretch}{0.95}\setlength{\tabcolsep}{3pt}
+{\scriptsize
+\begin{tabular}{|c|c|c|c|c|c|c|}
+\hline
+\textbf{Instância} & \textbf{Literatura} & \textbf{Guloso} & \multicolumn{3}{c|}{\textbf{Randomizado}} & \textbf{Reativo} \\ \cline{4-6}
+ & & & \textbf{0,05} & \textbf{0,15} & \textbf{0,30} & \\
+\hline
+V0030\_d10 & 15 & \textbf{15 (0,00)} & \textbf{15 (0,00)} & \textbf{15 (0,00)} & \textbf{15 (0,00)} & \textbf{15 (0,00)} \\
+V0030\_d20 & 23 & \textbf{23 (0,00)} & \textbf{23 (0,00)} & \textbf{23 (0,00)} & \textbf{23 (0,00)} & \textbf{23 (0,00)} \\
+V0030\_d30 & 26 & 25 (3,85) & 25 (3,85) & \textbf{26 (0,00)} & \textbf{26 (0,00)} & \textbf{26 (0,00)} \\
+V0050\_d05 & 19 & 18 (5,26) & 18 (5,26) & \textbf{19 (0,00)} & \textbf{19 (0,00)} & \textbf{19 (0,00)} \\
+V0050\_d10 & 37 & 36 (2,70) & 37 (0,00) & 37 (0,00) & 37 (0,00) & \textbf{38 (-2,70)} \\
+V0050\_d20 & 43 & \textbf{43 (0,00)} & \textbf{43 (0,00)} & \textbf{43 (0,00)} & \textbf{43 (0,00)} & \textbf{43 (0,00)} \\
+V0050\_d30 & 45 & \textbf{45 (0,00)} & \textbf{45 (0,00)} & \textbf{45 (0,00)} & \textbf{45 (0,00)} & \textbf{45 (0,00)} \\
+V0070\_d05 & 42 & 40 (4,76) & 40 (4,76) & 41 (2,38) & 41 (2,38) & \textbf{42 (0,00)} \\
+V0070\_d10 & 55 & 55 (0,00) & 56 (-1,82) & 56 (-1,82) & 55 (0,00) & \textbf{57 (-3,64)} \\
+V0070\_d20 & 62 & 62 (0,00) & \textbf{63 (-1,61)} & 62 (0,00) & 61 (1,61) & \textbf{63 (-1,61)} \\
+V0070\_d30 & 65 & \textbf{65 (0,00)} & \textbf{65 (0,00)} & \textbf{65 (0,00)} & \textbf{65 (0,00)} & \textbf{65 (0,00)} \\
+V0100\_d05 & 74 & 72 (2,70) & \textbf{74 (0,00)} & \textbf{74 (0,00)} & 72 (2,70) & \textbf{74 (0,00)} \\
+V0100\_d10 & 85 & 84 (1,18) & 86 (-1,18) & 85 (0,00) & 84 (1,18) & \textbf{87 (-2,35)} \\
+V0100\_d20 & 91 & 91 (0,00) & \textbf{92 (-1,10)} & 91 (0,00) & 90 (1,10) & \textbf{92 (-1,10)} \\
+V0100\_d30 & 94 & 93 (1,06) & \textbf{94 (0,00)} & 93 (1,06) & 93 (1,06) & \textbf{94 (0,00)} \\
+V0120\_d05 & 92 & 91 (1,09) & 93 (-1,09) & 92 (0,00) & 91 (1,09) & \textbf{95 (-3,26)} \\
+V0120\_d10 & 104 & 104 (0,00) & \textbf{106 (-1,92)} & 104 (0,00) & 103 (0,96) & 105 (-0,96) \\
+V0120\_d20 & 111 & 111 (0,00) & 111 (0,00) & 111 (0,00) & 110 (0,90) & \textbf{112 (-0,90)} \\
+V0120\_d30 & 114 & \textbf{114 (0,00)} & \textbf{114 (0,00)} & \textbf{114 (0,00)} & 113 (0,88) & \textbf{114 (0,00)} \\
+V0120\_d50 & 116 & \textbf{116 (0,00)} & \textbf{116 (0,00)} & \textbf{116 (0,00)} & \textbf{116 (0,00)} & \textbf{116 (0,00)} \\
+V0150\_d05 & 119 & \textbf{123 (-3,36)} & 122 (-2,52) & 120 (-0,84) & 118 (0,84) & \textbf{123 (-3,36)} \\
+V0150\_d10 & 134 & 134 (0,00) & \textbf{135 (-0,75)} & 133 (0,75) & 131 (2,24) & \textbf{135 (-0,75)} \\
+V0150\_d20 & 140 & 140 (0,00) & 140 (0,00) & 140 (0,00) & 139 (0,71) & \textbf{141 (-0,71)} \\
+V0150\_d30 & 144 & \textbf{144 (0,00)} & \textbf{144 (0,00)} & 143 (0,69) & 142 (1,39) & \textbf{144 (0,00)} \\
+V0150\_d70 & 147 & \textbf{147 (0,00)} & \textbf{147 (0,00)} & \textbf{147 (0,00)} & \textbf{147 (0,00)} & \textbf{147 (0,00)} \\
+V0200\_d05 & 167 & 168 (-0,60) & 170 (-1,80) & 167 (0,00) & 164 (1,80) & \textbf{171 (-2,40)} \\
+V0200\_d10 & 181 & \textbf{183 (-1,10)} & \textbf{183 (-1,10)} & 181 (0,00) & 178 (1,66) & \textbf{183 (-1,10)} \\
+V0200\_d20 & 189 & \textbf{190 (-0,53)} & \textbf{190 (-0,53)} & \textbf{190 (-0,53)} & 188 (0,53) & \textbf{190 (-0,53)} \\
+V0200\_d30 & 193 & \textbf{193 (0,00)} & \textbf{193 (0,00)} & 192 (0,52) & 192 (0,52) & \textbf{193 (0,00)} \\
+V0200\_d70 & 197 & \textbf{197 (0,00)} & \textbf{197 (0,00)} & \textbf{197 (0,00)} & \textbf{197 (0,00)} & \textbf{197 (0,00)} \\
+\hline
+\textbf{Desvio médio} & & 0,57 & -0,05 & 0,07 & 0,78 & -0,85 \\
+\hline
+\end{tabular}
+}
+\end{table}
+
+\begin{table}[!htb]
+\centering
+\caption{Média das melhores soluções das 10 execuções em folhas e desvio percentual (\%)}
+\label{tabResultMedia}
+\renewcommand{\arraystretch}{0.95}\setlength{\tabcolsep}{3pt}
+{\scriptsize
+\begin{tabular}{|c|c|c|c|c|c|c|}
+\hline
+\textbf{Instância} & \textbf{Literatura} & \textbf{Guloso} & \multicolumn{3}{c|}{\textbf{Randomizado}} & \textbf{Reativo} \\ \cline{4-6}
+ & & & \textbf{0,05} & \textbf{0,15} & \textbf{0,30} & \\
+\hline
+V0030\_d10 & 15 & \textbf{15,0 (0,00)} & \textbf{15,0 (0,00)} & \textbf{15,0 (0,00)} & \textbf{15,0 (0,00)} & \textbf{15,0 (0,00)} \\
+V0030\_d20 & 23 & \textbf{23,0 (0,00)} & \textbf{23,0 (0,00)} & \textbf{23,0 (0,00)} & 22,6 (1,74) & \textbf{23,0 (0,00)} \\
+V0030\_d30 & 26 & 25,0 (3,85) & 25,0 (3,85) & 25,6 (1,54) & 25,1 (3,46) & \textbf{26,0 (0,00)} \\
+V0050\_d05 & 19 & 18,0 (5,26) & 18,0 (5,26) & \textbf{19,0 (0,00)} & 18,9 (0,53) & \textbf{19,0 (0,00)} \\
+V0050\_d10 & 37 & 36,0 (2,70) & 37,0 (0,00) & 37,0 (0,00) & 36,7 (0,81) & \textbf{37,1 (-0,27)} \\
+V0050\_d20 & 43 & \textbf{43,0 (0,00)} & \textbf{43,0 (0,00)} & \textbf{43,0 (0,00)} & 42,3 (1,63) & \textbf{43,0 (0,00)} \\
+V0050\_d30 & 45 & \textbf{45,0 (0,00)} & \textbf{45,0 (0,00)} & 44,9 (0,22) & 44,3 (1,56) & \textbf{45,0 (0,00)} \\
+V0070\_d05 & 42 & 40,0 (4,76) & 40,0 (4,76) & 41,0 (2,38) & 40,1 (4,52) & \textbf{41,3 (1,67)} \\
+V0070\_d10 & 55 & 55,0 (0,00) & 55,7 (-1,27) & 55,6 (-1,09) & 54,5 (0,91) & \textbf{56,2 (-2,18)} \\
+V0070\_d20 & 62 & 62,0 (0,00) & 62,7 (-1,13) & 61,8 (0,32) & 61,0 (1,61) & \textbf{62,8 (-1,29)} \\
+V0070\_d30 & 65 & \textbf{65,0 (0,00)} & \textbf{65,0 (0,00)} & 64,5 (0,77) & 64,0 (1,54) & \textbf{65,0 (0,00)} \\
+V0100\_d05 & 74 & 72,0 (2,70) & \textbf{74,0 (0,00)} & 73,1 (1,22) & 70,6 (4,59) & \textbf{74,0 (0,00)} \\
+V0100\_d10 & 85 & 84,0 (1,18) & 86,0 (-1,18) & 84,5 (0,59) & 82,5 (2,94) & \textbf{86,1 (-1,29)} \\
+V0100\_d20 & 91 & 91,0 (0,00) & 91,4 (-0,44) & 90,7 (0,33) & 89,8 (1,32) & \textbf{92,0 (-1,10)} \\
+V0100\_d30 & 94 & 93,0 (1,06) & 93,9 (0,11) & 93,0 (1,06) & 92,8 (1,28) & \textbf{94,0 (0,00)} \\
+V0120\_d05 & 92 & 91,0 (1,09) & 93,0 (-1,09) & 91,1 (0,98) & 88,9 (3,37) & \textbf{93,3 (-1,41)} \\
+V0120\_d10 & 104 & 104,0 (0,00) & \textbf{104,9 (-0,87)} & 103,2 (0,77) & 101,7 (2,21) & \textbf{104,9 (-0,87)} \\
+V0120\_d20 & 111 & 111,0 (0,00) & 111,0 (0,00) & 110,3 (0,63) & 109,2 (1,62) & \textbf{111,2 (-0,18)} \\
+V0120\_d30 & 114 & \textbf{114,0 (0,00)} & \textbf{114,0 (0,00)} & 113,0 (0,88) & 112,6 (1,23) & \textbf{114,0 (0,00)} \\
+V0120\_d50 & 116 & \textbf{116,0 (0,00)} & \textbf{116,0 (0,00)} & \textbf{116,0 (0,00)} & 115,6 (0,34) & \textbf{116,0 (0,00)} \\
+V0150\_d05 & 119 & \textbf{123,0 (-3,36)} & 121,7 (-2,27) & 119,5 (-0,42) & 116,3 (2,27) & 122,5 (-2,94) \\
+V0150\_d10 & 134 & 134,0 (0,00) & \textbf{134,3 (-0,22)} & 132,2 (1,34) & 130,1 (2,91) & 134,2 (-0,15) \\
+V0150\_d20 & 140 & 140,0 (0,00) & 140,0 (0,00) & 139,2 (0,57) & 138,3 (1,21) & \textbf{140,1 (-0,07)} \\
+V0150\_d30 & 144 & \textbf{144,0 (0,00)} & 143,1 (0,62) & 142,3 (1,18) & 142,0 (1,39) & 143,2 (0,56) \\
+V0150\_d70 & 147 & \textbf{147,0 (0,00)} & \textbf{147,0 (0,00)} & \textbf{147,0 (0,00)} & \textbf{147,0 (0,00)} & \textbf{147,0 (0,00)} \\
+V0200\_d05 & 167 & 168,0 (-0,60) & 169,0 (-1,20) & 165,8 (0,72) & 162,2 (2,87) & \textbf{169,5 (-1,50)} \\
+V0200\_d10 & 181 & \textbf{183,0 (-1,10)} & 182,2 (-0,66) & 180,2 (0,44) & 177,6 (1,88) & 182,8 (-0,99) \\
+V0200\_d20 & 189 & \textbf{190,0 (-0,53)} & 189,9 (-0,48) & 188,6 (0,21) & 187,5 (0,79) & \textbf{190,0 (-0,53)} \\
+V0200\_d30 & 193 & \textbf{193,0 (0,00)} & 192,8 (0,10) & 192,0 (0,52) & 191,2 (0,93) & \textbf{193,0 (0,00)} \\
+V0200\_d70 & 197 & \textbf{197,0 (0,00)} & \textbf{197,0 (0,00)} & \textbf{197,0 (0,00)} & 196,8 (0,10) & \textbf{197,0 (0,00)} \\
+\hline
+\textbf{Desvio médio} & & 0,57 & 0,13 & 0,51 & 1,72 & -0,42 \\
+\hline
+\end{tabular}
+}
+\end{table}
+
+Analisando a Tabela~\ref{tabResultMelhor}, o reativo obteve o menor desvio médio ($-$0,85\%): igualou o valor de referência em 16 instâncias, o superou em 14 e não ficou abaixo dele em nenhuma. Em seguida vêm o randomizado com $\alpha = 0{,}05$ ($-$0,05\%; superou o Max em 11 instâncias, igualou em 16 e ficou abaixo em 3), o randomizado com $\alpha = 0{,}15$ (0,07\%; 3, 22 e 5 instâncias, respectivamente), o guloso (0,57\%; 4, 18 e 8) e o randomizado com $\alpha = 0{,}30$ (0,78\%; 0, 12 e 18). O reativo foi o melhor ou empatou com o melhor dos algoritmos implementados em 29 instâncias; a exceção é a \texttt{V0120\_d10}, em que o randomizado com $\alpha = 0{,}05$ obteve 106 folhas, contra 105. O menor desvio do reativo foi de $-$3,64\% (\texttt{V0070\_d10}, com 57 folhas contra 55 da referência), enquanto o maior desvio do guloso foi de 5,26\% (\texttt{V0050\_d05}, com 18 folhas contra 19).
+
+A densidade influencia o comportamento dos algoritmos. Nas 13 instâncias esparsas ($d \leq 10\%$), o desvio médio da melhor solução foi de 0,97\% no guloso, de $-$0,17\%, 0,04\% e 1,14\% nos randomizados e de $-$1,58\% no reativo; nas 17 com $d \geq 20\%$, esses valores foram de 0,26\%, de 0,04\%, 0,10\% e 0,51\%, e de $-$0,29\%. Nas três instâncias com $d \geq 50\%$, todos os algoritmos igualaram o valor de referência: em grafos densos, poucos vértices de grau alto cobrem quase todo o grafo. Nos grafos esparsos, a árvore precisa de muitos vértices internos, e é neles que as diferenças entre os algoritmos aparecem: as escolhas míopes do guloso, ilustradas na Figura~\ref{fig:armadilha}, se acumulam, enquanto as versões randomizadas exploram outras sequências de expansão.
+
+Quanto ao randomizado, o desempenho piora à medida que $\alpha$ cresce. Com $\alpha = 0{,}30$, ele não superou o valor de referência em nenhuma instância e foi, em média, pior que o guloso, que o superou em 13 instâncias. A exceção são instâncias pequenas: na \texttt{V0030\_d30} e na \texttt{V0050\_d05}, entre os randomizados, só 0,15 e 0,30 igualaram o valor de referência, pois com $\alpha = 0{,}05$ e menos de 21 candidatos a LRC tem um único elemento e quase não há diversificação. O reativo combina essas vantagens: o $\alpha$ da melhor solução foi 0,05 em 189 das 300 execuções (63\%), 0,10 em 69, 0,15 em 31, 0,30 em 9 e 0,50 em 2, ou seja, ele concentra a busca nos valores pequenos sem descartar os demais. Parte de sua vantagem vem também do maior número de construções (300, contra 30).
+
+A Tabela~\ref{tabResultMedia} usa a média das melhores soluções das 10 execuções e mede a robustez de cada algoritmo. Como o guloso é determinístico, seus desvios são iguais aos da Tabela~\ref{tabResultMelhor}. O reativo novamente teve o menor desvio médio ($-$0,42\%): em 28 instâncias, todas as suas 10 execuções igualaram ou superaram o valor de referência. Os randomizados tiveram desvios médios de 0,13\%, 0,51\% e 1,72\% para $\alpha = 0{,}05$, 0,15 e 0,30; com $\alpha = 0{,}30$, a média ficou abaixo do valor de referência em 28 instâncias. Com $\alpha = 0{,}15$ e 0,30, a média ficou próxima ou acima do desvio do guloso (0,57\%), o que mostra que uma única execução de 30 iterações é pouco confiável para esses valores de $\alpha$.
+
+
+\begin{table}[!htb]
+\centering
+\caption{Tempo médio de execução de cada algoritmo (em seg)}
+\renewcommand{\arraystretch}{0.95}\setlength{\tabcolsep}{5pt}
+{
+\footnotesize
+\begin{tabular}{|c|c|c|c|c|c|}
+\hline
+\textbf{Instância} & \textbf{Guloso} & \multicolumn{3}{c|}{\textbf{Randomizado}} & \textbf{Reativo} \\ \cline{3-5}
+ & & \multicolumn{1}{c|}{{\bf 0,05}} & \multicolumn{1}{c|}{{\bf 0,15}} & \multicolumn{1}{c|}{{\bf 0,30}} & \\
+\hline
+V0030\_d10 & 0,000004 & 0,000130 & 0,000139 & 0,000167 & 0,001321 \\
+V0030\_d20 & 0,000003 & 0,000107 & 0,000145 & 0,000155 & 0,001186 \\
+V0030\_d30 & 0,000003 & 0,000111 & 0,000143 & 0,000178 & 0,001268 \\
+V0050\_d05 & 0,000008 & 0,000370 & 0,000422 & 0,000415 & 0,003642 \\
+V0050\_d10 & 0,000007 & 0,000368 & 0,000428 & 0,000470 & 0,003901 \\
+V0050\_d20 & 0,000005 & 0,000299 & 0,000387 & 0,000405 & 0,003554 \\
+V0050\_d30 & 0,000005 & 0,000263 & 0,000353 & 0,000395 & 0,003204 \\
+V0070\_d05 & 0,000013 & 0,000653 & 0,000848 & 0,000853 & 0,007818 \\
+V0070\_d10 & 0,000009 & 0,000758 & 0,000839 & 0,000884 & 0,008024 \\
+V0070\_d20 & 0,000006 & 0,000577 & 0,000710 & 0,000767 & 0,006591 \\
+V0070\_d30 & 0,000005 & 0,000462 & 0,000569 & 0,000631 & 0,005540 \\
+V0100\_d05 & 0,000019 & 0,001616 & 0,001727 & 0,001804 & 0,017045 \\
+V0100\_d10 & 0,000012 & 0,001409 & 0,001505 & 0,001676 & 0,015000 \\
+V0100\_d20 & 0,000009 & 0,001108 & 0,001211 & 0,001315 & 0,012222 \\
+V0100\_d30 & 0,000008 & 0,000930 & 0,001115 & 0,001123 & 0,010746 \\
+V0120\_d05 & 0,000022 & 0,002222 & 0,002416 & 0,002493 & 0,023218 \\
+V0120\_d10 & 0,000015 & 0,001942 & 0,002125 & 0,002319 & 0,021083 \\
+V0120\_d20 & 0,000011 & 0,001543 & 0,001594 & 0,001780 & 0,016493 \\
+V0120\_d30 & 0,000010 & 0,001224 & 0,001368 & 0,001471 & 0,013700 \\
+V0120\_d50 & 0,000010 & 0,000929 & 0,001085 & 0,001128 & 0,010361 \\
+V0150\_d05 & 0,000022 & 0,003466 & 0,003682 & 0,003970 & 0,036888 \\
+V0150\_d10 & 0,000016 & 0,002740 & 0,003031 & 0,003472 & 0,030427 \\
+V0150\_d20 & 0,000014 & 0,002218 & 0,002393 & 0,002692 & 0,023697 \\
+V0150\_d30 & 0,000011 & 0,001752 & 0,001921 & 0,002093 & 0,019430 \\
+V0150\_d70 & 0,000013 & 0,001090 & 0,001159 & 0,001266 & 0,012000 \\
+V0200\_d05 & 0,000031 & 0,005944 & 0,006456 & 0,006923 & 0,062401 \\
+V0200\_d10 & 0,000023 & 0,004504 & 0,004949 & 0,005400 & 0,050068 \\
+V0200\_d20 & 0,000019 & 0,003334 & 0,003794 & 0,003999 & 0,036587 \\
+V0200\_d30 & 0,000017 & 0,002609 & 0,002946 & 0,003212 & 0,029431 \\
+V0200\_d70 & 0,000021 & 0,001658 & 0,001788 & 0,001958 & 0,017732 \\
+\hline
+\textbf{Média} & 0,000012 & 0,001545 & 0,001708 & 0,001847 & 0,016819 \\
+\hline
+\end{tabular}
+}
+\label{tabResultTempo}
+\end{table}
+
+A Tabela~\ref{tabResultTempo} apresenta o tempo médio das 10 execuções, em segundos. O maior tempo médio foi de 0,062~s (reativo na \texttt{V0200\_d05}). Em média, o guloso levou 0,000012~s, os randomizados entre 0,001545~s e 0,001847~s e o reativo 0,016819~s. A razão entre os tempos do reativo e do randomizado ($\approx 11$) acompanha a razão entre os números de construções (300 e 30); cada construção randomizada é mais lenta que a gulosa porque ordena os candidatos a cada passo. O tempo cresce com $n$ (no reativo, 1,3~ms em média com 30 vértices e 39,2~ms com 200), mas, para um mesmo $n$, diminui com a densidade (62,4~ms na \texttt{V0200\_d05} e 17,7~ms na \texttt{V0200\_d70}), pois o número de passos da construção é o número de vértices internos, muito maior nos grafos esparsos; pelo mesmo motivo, o randomizado fica um pouco mais lento à medida que $\alpha$ cresce. Com tempos de milissegundos, o custo adicional do reativo é pequeno diante do ganho de qualidade.
+
+
+%=======================================================
+%           U S O   D E   I N T E L I G Ê N C I A   A R T I F I C I A L
+%=======================================================
+\section{Uso de ferramentas de inteligência artificial}
+\label{secIA}
+
+O grupo utilizou ferramentas de inteligência artificial, incluindo o assistente Claude (Anthropic), como apoio na revisão dos requisitos, na estruturação das seções no modelo LaTeX, na montagem e revisão das tabelas de resultados a partir dos arquivos CSV gerados pelo programa, na elaboração das figuras dos grafos em TikZ e na conferência dos dados experimentais e do texto. Todo o conteúdo foi revisado pelo grupo. Os valores das tabelas foram conferidos com os registros em CSV e com a referência publicada, os experimentos foram reexecutados em Linux e comparados com os resultados originais, e a implementação foi validada pelo verificador independente e pelas instâncias pequenas com ótimo conhecido, descritos na Seção~\ref{subSecVerificacao}.
+
+%=======================================================
+%                 C O N C L U S Õ E S
+%=======================================================
+\section{Conclusões}
+\label{secConclusoes}
+
+Este trabalho abordou o Problema da Árvore Geradora com Máximo de Folhas. Foram implementados em C++ três algoritmos construtivos baseados na expansão de vizinhos novos (guloso, guloso randomizado e guloso randomizado reativo) e um verificador independente, que confirmou todas as soluções, testados em instâncias pequenas com ótimo conhecido e em 30 instâncias clássicas com 30 a 200 vértices.
+
+O reativo foi o melhor dos três: igualou o valor de referência (Max) em 16 das 30 instâncias e o superou em 14, com desvio médio de $-$0,85\% na melhor solução e $-$0,42\% na média, em cerca de 17~ms. A dificuldade está nos grafos esparsos, em que as escolhas míopes se acumulam, e, com a LRC por cardinalidade, valores pequenos de $\alpha$ são os mais adequados. Como melhorias, propõe-se: (i) uma busca local que troque arestas para transformar vértices internos em folhas; (ii) incluir $\alpha = 0$ no reativo ou usar a solução gulosa como primeira iteração; (iii) testar uma LRC baseada no valor do ganho; e (iv) desempates que considerem o potencial de expansão dos vértices recém-incluídos.
+
+Entre as principais dificuldades, destacam-se a calibração de $\alpha$, que exigiu um experimento piloto, a adaptação da atualização do reativo e do cálculo dos desvios para um problema de maximização, e a obtenção dos valores de referência da literatura e a conversão das instâncias para o formato utilizado.
+
+\paragraph{Elaboração do relatório.} Caio elaborou o relatório no Overleaf. Gabriel revisou o texto e ajustou as tabelas e a análise dos resultados à referência indicada para a entrega.
+
+
+%=======================================================
+%             R E F E R Ê N C I A S
+%=======================================================
+\bibliographystyle{plain}
+\bibliography{bibliografia}
+
+
+\end{document}
