@@ -12,6 +12,9 @@ Executar o programa inicial:
 Ler uma instância METIS sem pesos e exibir o total de vértices e arestas:
   ./build/maximo_folhas tests/instancias/desempate.graph
 
+Ler uma instância original do Mendeley no formato de lista de arestas:
+  ./build/maximo_folhas experimentos/instancias/originais/V0030_d10.txt
+
 Construir e imprimir uma árvore com o guloso determinístico:
   ./build/maximo_folhas --guloso tests/instancias/desempate.graph
 

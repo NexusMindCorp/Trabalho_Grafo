@@ -183,7 +183,7 @@ int main(int quantidadeDeArgumentos, char* argumentos[]) {
 
     try {
         if (modoLeitura) {
-            const Grafo grafo = lerGrafoMetis(argumentosRestantes[1]);
+            const Grafo grafo = lerGrafo(argumentosRestantes[1]);
             cout << "Vertices: " << grafo.quantidadeDeVertices() << '\n';
             cout << "Arestas: " << grafo.quantidadeDeArestas() << '\n';
             return 0;
@@ -191,7 +191,7 @@ int main(int quantidadeDeArgumentos, char* argumentos[]) {
 
         if (modoGuloso) {
             const string caminhoInstancia = argumentosRestantes[2];
-            const Grafo grafo = lerGrafoMetis(caminhoInstancia);
+            const Grafo grafo = lerGrafo(caminhoInstancia);
             const auto inicio = chrono::steady_clock::now();
             const vector<Aresta> arestas = construirArvoreGulosa(grafo);
             const auto fim = chrono::steady_clock::now();
@@ -222,7 +222,7 @@ int main(int quantidadeDeArgumentos, char* argumentos[]) {
                 ? lerSemente(argumentosRestantes[4])
                 : gerarSementePorDataHora();
             const string caminhoInstancia = argumentosRestantes[quantidadeRestante - 1];
-            const Grafo grafo = lerGrafoMetis(caminhoInstancia);
+            const Grafo grafo = lerGrafo(caminhoInstancia);
 
             const auto inicio = chrono::steady_clock::now();
             const ResultadoRandomizado resultado = executarGulosoRandomizado(grafo, alfa, iteracoes, semente);
@@ -262,7 +262,7 @@ int main(int quantidadeDeArgumentos, char* argumentos[]) {
             ? lerSemente(argumentosRestantes[5])
             : gerarSementePorDataHora();
         const string caminhoInstancia = argumentosRestantes[quantidadeRestante - 1];
-        const Grafo grafo = lerGrafoMetis(caminhoInstancia);
+        const Grafo grafo = lerGrafo(caminhoInstancia);
 
         const auto inicio = chrono::steady_clock::now();
         const ResultadoReativo resultado = executarGulosoReativo(

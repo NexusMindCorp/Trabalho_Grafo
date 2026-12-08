@@ -4,5 +4,6 @@
 #include "grafo.hpp"
 
 Grafo lerGrafoMetis(const std::string& caminho);
+Grafo lerGrafo(const std::string& caminho);
 
 #endif

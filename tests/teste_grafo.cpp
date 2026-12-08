@@ -66,6 +66,15 @@ int main() {
         conferir(grafoLido.vizinhosDoVertice(indice) == adjacenciasEsperadas[indice], "Adjacencias lidas incorretas");
     }
 
+    const Grafo original = lerGrafo("experimentos/instancias/originais/V0030_d10.txt");
+    const Grafo convertido = lerGrafo("experimentos/instancias/metis/V0030_d10.graph");
+    conferir(original.quantidadeDeVertices() == 30, "Total de vertices incorreto na instancia original");
+    conferir(original.quantidadeDeArestas() == 44, "Total de arestas incorreto na instancia original");
+    for (size_t indice = 0; indice < original.quantidadeDeVertices(); ++indice) {
+        conferir(original.vizinhosDoVertice(indice) == convertido.vizinhosDoVertice(indice),
+            "Adjacencias diferentes entre a instancia original e sua conversao");
+    }
+
     const Grafo grafoMaior(703);
     conferir(grafoMaior.vertice(0).rotulo == "A", "Rotulo inicial incorreto");
     conferir(grafoMaior.vertice(25).rotulo == "Z", "Rotulo de indice 25 incorreto");
